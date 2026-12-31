@@ -113,6 +113,7 @@ describe('analyze', (it) => {
 	it('supports ESM', () => {
 		const program = parse(`
 			import defaultImport from 'module';
+			import * as namespaceImport from 'module';
 			import { namedImport } from 'module';
 			export const namedConst = '';
 			export function namedFunction() {}
@@ -124,6 +125,7 @@ describe('analyze', (it) => {
 
 		assert.equal([...scope.declarations.keys()], [
 			'defaultImport',
+			'namespaceImport',
 			'namedImport',
 			'namedConst',
 			'namedFunction',
@@ -212,5 +214,33 @@ describe('extract_globals', (it) => {
 
 		const { globals } = analyze(program);
 		assert.equal(globals.size, 0);
+	});
+
+	it('should not report namespace imports as globals', () => {
+		const program = parse(`
+			import * as utils from './utils.js';
+			import * as unused from './unused.js';
+			import def, * as mixed from './mixed.js';
+			utils.run();
+			def();
+			mixed.helper(missing);
+			function shadow(utils) {
+				return utils;
+			}
+		`);
+
+		const { scope, globals } = analyze(program);
+		assert.equal([...scope.declarations.keys()], [
+			'utils',
+			'unused',
+			'def',
+			'mixed',
+			'shadow'
+		]);
+		assert.equal(
+			scope.declarations.get('utils').type,
+			'ImportNamespaceSpecifier'
+		);
+		assert.equal([...globals.keys()], ['missing']);
 	});
 });
